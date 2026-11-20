@@ -1,0 +1,45 @@
+# Swin UNETR, CT-only input, LN segmentation. Used by tools/train_swinunetr.py
+# The init (scratch / ssl / voco) is chosen on the command line, not here.
+
+data:
+  root: data/processed/ts_cavity_crop        # notebook 03c: ct, thorax_mask (= TS ROI), ln_label + notebook 07 outputs
+  label_file: ln_label_v2.nii.gz            # 0 bg / 1 target node / 2 ignore (notebook 07)
+  nodes_csv: data/meta/nodes.csv            # target flag + short axis per node (hit rule)
+  splits: data/splits/test5_cv5_seed0.json  # notebook 04
+  spacing_mm: [0.8, 0.8, 0.8]   # isotropic; originals are 0.50-0.92 in-plane, 0.5 mm slices
+  hu_min: -1000                 # same window as the MONAI SSL pretraining
+  hu_max: 1000
+
+model:
+  feature_size: 48              # must be 48 for model_swinvit.pt and VoComni_B.pt
+  use_checkpoint: true          # gradient checkpointing: needed for 96^3 x 4 patches on 24 GB
+  dropout_path_rate: 0.1
+
+train:
+  roi: [96, 96, 96]             # 77 mm at 0.8 mm
+  cases_per_batch: 1
+  samples_per_case: 4           # -> 4 patches per step; lower to 2 if you hit out-of-memory
+  class_ratios: [1, 1, 0]       # crop centres: background(inside thorax) : node : ignore
+  max_iters: 30000
+  warmup_iters: 500
+  lr: 1.0e-4
+  weight_decay: 1.0e-5
+  grad_clip: 12.0
+  amp: bf16                     # RTX 3090 supports bf16; use fp16 or none if you see problems
+  num_workers: 4
+  log_every: 50
+  val_every: 1000
+  seed: 0
+  save_val_ckpts: true          # keep a weights-only checkpoint at every validation (checkpoints/iter_XXXXXX.pt, ~256 MB each)
+
+val:
+  sw_batch_size: 4
+  overlap: 0.5
+  threshold: 0.5                # operating point; FROC candidates: components of prob >= threshold ...
+  froc_threshold: 0.1           # ... plus components of prob >= this that contain no prob >= threshold voxel
+  min_volume_mm3: 0             # drop predicted components smaller than this (0 = keep all)
+  relax_dilate_mm: 2.0          # relaxed hit rule (b): candidate centroid within this distance of the node mask
+  relax_cover: 0.5              # relaxed hit rule (c): node centroid inside the candidate and >= this fraction covered
+  select_by: relaxed_cpm        # best.pt by relaxed CPM (or strict_cpm / dice_mean)
+
+cache_root: experiments/cache   # preprocessed volumes (float16), about 3 GB

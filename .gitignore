@@ -1,0 +1,42 @@
+# ---- Data: not public (data-use agreement) ----
+data/
+nnunet/
+*.nii
+*.nii.gz
+*.nrrd
+*.mha
+*.mhd
+*.hdr
+*.img
+*.dcm
+*.npz
+*.npy
+
+# ---- Models / runs ----
+models/
+experiments/*
+!experiments/configs/
+*.pt
+*.pth
+*.ckpt
+
+# ---- Figures may show patient images ----
+docs/qc/
+docs/samples/
+*.png
+*.jpg
+*.gif
+
+# ---- Office docs / local notes ----
+*.docx
+*.xlsx
+Claude outputs/
+
+# ---- Python / Jupyter ----
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.egg-info/
+.env
+.vscode/
+.idea/
