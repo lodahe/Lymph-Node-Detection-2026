@@ -40,6 +40,7 @@ val:
   min_volume_mm3: 0             # drop predicted components smaller than this (0 = keep all)
   relax_dilate_mm: 2.0          # relaxed hit rule (b): candidate centroid within this distance of the node mask
   relax_cover: 0.5              # relaxed hit rule (c): node centroid inside the candidate and >= this fraction covered
+  relax_purity: 0.2             # ... and node voxels >= this fraction of the candidate (no credit for huge blobs)
   select_by: relaxed_cpm        # best.pt by relaxed CPM (or strict_cpm / dice_mean)
 
 cache_root: experiments/cache   # preprocessed volumes (float16), about 3 GB

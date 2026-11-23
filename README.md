@@ -75,6 +75,33 @@ LNDetection_2026/
 
 Not tracked (see `.gitignore`): `data/`, `experiments/` (except `configs/`), `models/`, `nnunet/`, and all images, checkpoints and QC figures.
 
+### Local output folders (not tracked)
+
+```
+experiments/
+├── cache/                                  MONAI PersistentDataset cache (train_*/, val_*/), ~3 GB
+└── swinunetr/<data>_ctonly_<init>/fold<k>/ one training run: config.yaml, train_log.csv, val_log.csv,
+                                            val_cases_best.csv, best.pt, last.pt, checkpoints/iter_*.pt
+models/
+├── pretrained/                             external weights: model_swinvit.pt, VoComni_B.pt
+└── trained/                                exported models for comparison (notebook 05, CV section)
+    ├── <data>_<model>_fold<k>/             e.g. n41_swinunetr-vocomniB_fold0
+    │   ├── best.pt, config.yaml, train_log.csv, val_log.csv
+    │   ├── summary.json                    validation metrics at best.pt and at the last iteration
+    │   ├── training_curves.png             train loss / val Dice / val FROC (red line = best.pt)
+    │   ├── val_fold<k>_cases_best.csv/.png per-case validation table at best.pt
+    │   ├── reeval_fold<k>.json             re-evaluation with the current hit rule (comparison cell)
+    │   └── README.md                       run folder, best iteration, headline metrics
+    ├── <data>_<model>_cv_summary.csv       best-checkpoint metrics of every fold + mean
+    └── <data>_compare_<A>_vs_<B>[_cases].csv  model comparison on the same validation folds
+nnunet/
+├── nnUNet_raw/Dataset501_LNDv2/            (Dataset502_LNDv2small1 for variant B)
+├── nnUNet_preprocessed/
+└── nnUNet_results/
+```
+
+Naming: `<data>` is the dataset/split tag (`n41` = 41-case split); `<init>` / `<model>` name the pretrained weights (`swinunetr-ssl`, `swinunetr-vocomniB`).
+
 ### Notebooks
 
 | notebook | purpose | kernel |
@@ -85,7 +112,7 @@ Not tracked (see `.gitignore`): `data/`, `experiments/` (except `configs/`), `mo
 | `03c_crop_ts_cavity` | **current ROI crop** → `data/processed/ts_cavity_crop/` | lndtrain |
 | `03d_station_groups` | 16 stations → 7 dense station groups on the crop | lndtrain |
 | `04_make_splits` | locked test set + 5-fold CV (also nnU-Net format) | lndtrain |
-| `05_train_swinunetr` | Swin UNETR training, one fold; hyperparameters in one cell, live curves | lndtrain |
+| `05_train_swinunetr` | Swin UNETR training: one fold with live curves; then folds 1–4 back to back with export to `models/trained/`, a CV summary, and a comparison of pretrained inits on the same folds | lndtrain |
 | `05b_train_swinunetr_station` | Swin UNETR + station prior (experiments 2 and 3) | lndtrain |
 | `06_predict_swinunetr`, `06b_predict_swinunetr_station` | prediction, FROC, recall by size, overlays | lndtrain |
 | `07_node_instances` | node IDs, node table, `ln_label_v2` and variant B labels | lndtrain |
@@ -274,12 +301,26 @@ Run the notebooks in this order: `03c_crop_ts_cavity` → `07_node_instances` �
 python tools/get_pretrained.py
 ```
 
-- `models/pretrained/model_swinvit.pt`: MONAI self-supervised Swin encoder (Tang et al., 2022)
-- `models/pretrained/VoComni_B.pt`: VoCo base model (Wu et al.; Hugging Face `Luffy503/VoCo`)
+| `INIT` (notebook 05) | file | `use_v2` | notes |
+|---|---|---|---|
+| `scratch` | — | no | random initialization |
+| `ssl` | `models/pretrained/model_swinvit.pt` | no | MONAI self-supervised Swin encoder (Tang et al., 2022), encoder only |
+| `vocomniB` | `models/pretrained/VoComni_B.pt` | yes | VoCo VoComni-B (Wu et al.; Hugging Face `Luffy503/VoCo`), encoder + decoder |
+| `vocoB` | `models/pretrained/VoCo_B_SSL_head.pt` | yes | VoCo-B SSL (PreCT-160K); not downloaded yet |
+
+The command-line script `tools/train_swinunetr.py` uses `--init scratch | ssl | voco`, where `voco` loads `VoComni_B.pt`.
 
 ### 5. Train Swin UNETR
 
-The notebook is the main way to train: open `notebooks/05_train_swinunetr.ipynb`, set `FOLD`, `INIT` and the hyperparameters, and run all cells. The command-line equivalent:
+The notebook is the main way to train. Open `notebooks/05_train_swinunetr.ipynb` and set `FOLD`, `INIT`, `RUN_TAG` and the hyperparameters in the hyperparameter cell. The notebook has three parts:
+
+1. **Single fold** (top): trains one fold with live curves. The training cell can be interrupted and re-run; `RESUME = True` continues from `last.pt`.
+2. **Cross-validation** (folds 1–4 back to back, ≈ 27 h): restart the kernel, run the first code cell and the hyperparameter cell, then the CV cells. Every fold uses exactly the same `CFG`. Each finished fold is exported to `models/trained/<data>_swinunetr-<INIT>_fold<k>/`. Finished folds are skipped on rerun, and an unfinished fold resumes from its `last.pt`. The summary cell writes `<data>_swinunetr-<INIT>_cv_summary.csv`.
+3. **Compare pretrained inits**: re-evaluates `best.pt` of each model in `CMP_MODELS` on the same validation folds with the *current* hit rule, so models trained under older metric versions are scored the same way. Results are cached per model (`reeval_fold<k>.json`). Output: `<data>_compare_<A>_vs_<B>.csv` and `..._cases.csv`.
+
+The CV cells check that the kernel has the current `lnd.seg.metrics` loaded. After any code update, restart the kernel.
+
+The command-line equivalent for a single fold:
 
 ```bash
 python tools/train_swinunetr.py --fold 0 --init ssl        # or voco / scratch / <checkpoint>
@@ -311,11 +352,12 @@ The evaluation is node-level detection, implemented in `src/lnd/seg/metrics.py`.
 - **Relaxed hit rule (main metric).** A candidate hits a target node if any one of these holds:
   - (a) the centroid distance is < max(SA/2, 5 mm);
   - (b) the candidate centroid lies within 2 mm of the node mask;
-  - (c) the node centroid lies inside the candidate and ≥ 50 % of the node is covered.
+  - (c) the node centroid lies inside the candidate and ≥ 50 % of the node is covered, **and** node voxels (any node) make up ≥ 20 % of the candidate (`relax_purity`). This purity guard stops one huge blob from "hitting" every node it happens to cover.
 
   Under (c) one candidate can hit several adjacent nodes. Merged or adjacent nodes are often indistinguishable, and for route planning finding the right location is what matters.
 - **Strict hit rule.** Rule (a) only, reported alongside the relaxed rule.
-- **Counting.** Duplicate hits on the same node are not false positives. Ignore nodes are never false positives.
+- **Counting.** Duplicate hits on the same node are not false positives. A candidate that hits only ignore nodes, or that hits nothing but has ≥ 20 % of its voxels on ignore nodes, is `ignored` (not an FP). A large blob that merely touches an ignore node stays an FP.
+- **Parameters** (`val` section of the config): `threshold` 0.5, `froc_threshold` 0.1, `relax_dilate_mm` 2.0, `relax_cover` 0.5, `relax_purity` 0.2, `select_by` `relaxed_cpm`.
 - **Summary.** FROC sensitivity at 1/2/4/8 FP per case, and CPM (their mean). Also reported: recall and FP/case at 0.5, recall by node size, and Dice.
 
 Main API: `evaluate_detection(...)` returns `{"relaxed": ..., "strict": ...}`, then `froc(...)`, `summarize_detection(...)` and `case_row(...)` turn the results into summaries and per-case tables.

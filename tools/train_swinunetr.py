@@ -94,7 +94,8 @@ def validate(model, loader, cfg, device, spacing, node_info):
         r = {"case": case, "dice": dice_ignore(remove_small(pred, spacing, mv), b["label"][0, 0].numpy().astype(np.uint8))}
         det = evaluate_detection(prob, b["inst"][0, 0].numpy().astype(np.int32), node_info.get(case, {}), spacing,
                                  thorax, thr_hi=thr, thr_lo=V.get("froc_threshold", 0.1), min_volume_mm3=mv,
-                                 dilate_mm=V.get("relax_dilate_mm", 2.0), cover_frac=V.get("relax_cover", 0.5))
+                                 dilate_mm=V.get("relax_dilate_mm", 2.0), cover_frac=V.get("relax_cover", 0.5),
+                                 cover_purity=V.get("relax_purity", 0.2))
         dets.append(det)
         r.update(case_row(det, thr))
         rows.append(r)

@@ -50,7 +50,8 @@ def predict_case(model, cfg, case, device, threshold=None):
     inst = sitk.GetArrayFromImage(sitk.ReadImage(d["inst"]))
     det = evaluate_detection(prob, inst, node_info(cfg, case), sp_zyx, thorax, thr_hi=thr,
                              thr_lo=V.get("froc_threshold", 0.1), min_volume_mm3=V.get("min_volume_mm3", 0.0),
-                             dilate_mm=V.get("relax_dilate_mm", 2.0), cover_frac=V.get("relax_cover", 0.5))
+                             dilate_mm=V.get("relax_dilate_mm", 2.0), cover_frac=V.get("relax_cover", 0.5),
+                             cover_purity=V.get("relax_purity", 0.2))
     m.update(case_row(det, thr))
     return {"case": case, "prob": prob, "pred": pred, "label": label, "inst": inst, "ref": ref,
             "ct": sitk.GetArrayFromImage(ref), "metrics": {"case": case, **m}, "det": det}

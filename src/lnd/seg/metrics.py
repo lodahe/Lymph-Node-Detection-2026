@@ -14,14 +14,16 @@ Hit rules (a candidate P vs. a GT node G; G can be a target or an ignore node):
   strict : (a) |c_P - c_G| < max(SA_G / 2, 5 mm); if several G qualify, the nearest one.
   relaxed: (a), or
            (b) c_P lies inside G's mask dilated by `dilate_mm` (2 mm)          -> one G (nearest)
-           (c) c_G lies inside P and P covers >= `cover_frac` (50%) of G's voxels -> every such G
+           (c) c_G lies inside P and P covers >= `cover_frac` (50%) of G's voxels -> every such G,
+               only if P is mostly node: node voxels (any node) >= `cover_purity` (20%) of P's voxels
+               (stops one huge blob from "hitting" every node it happens to cover)
            P hits {nearest G from (a)/(b)} U {all G from (c)}.
   The relaxed rule credits a detection anywhere on an irregular or merged GT blob (b),
   and a single prediction that covers several adjacent nodes (c).
 Candidates are processed by score, highest first:
   tp       hits >= 1 target node that was not hit before (relaxed: can hit several -> n_hit)
   dup      hits only target nodes already hit (not an FP)
-  ignored  hits only ignore nodes, or hits nothing but overlaps an ignore node (not an FP)
+  ignored  hits only ignore nodes, or hits nothing but >= cover_purity of its voxels are ignore-node voxels (not an FP)
   fp       everything else
 Also per target: overlap_hit = touched by any candidate voxel (loosest possible rule).
 """
@@ -108,7 +110,7 @@ def candidates(prob, spacing, thorax=None, thr_hi=0.5, thr_lo=0.1, min_volume_mm
     com = ndimage.center_of_mass(mask, cc, ids)
     sp = np.asarray(spacing, float)
     vv = float(np.prod(sp))
-    comps = [{"id": int(i), "score": float(s), "volume_mm3": float(v * vv), "c_mm": np.asarray(c) * sp,
+    comps = [{"id": int(i), "score": float(s), "volume_mm3": float(v * vv), "n_vox": int(v), "c_mm": np.asarray(c) * sp,
               "level": "hi" if i <= n_hi else "lo"}
              for i, s, v, c in zip(ids, score, size, com) if v * vv >= min_volume_mm3]
     return cc, comps
@@ -123,7 +125,7 @@ def _overlap_table(cc, inst):
     return {(int(a), int(b)): int(n) for (a, b), n in zip(pairs, counts)}
 
 
-def match_case(cc, comps, inst, gts, rule="relaxed", dilate_mm=2.0, cover_frac=0.5):
+def match_case(cc, comps, inst, gts, rule="relaxed", dilate_mm=2.0, cover_frac=0.5, cover_purity=0.2):
     """Assign a status to every candidate; returns (records, per-target dict)."""
     hit = {k: False for k, g in gts.items() if g["target"]}
     ignore_ids = {k for k, g in gts.items() if not g["target"]}
@@ -150,7 +152,8 @@ def match_case(cc, comps, inst, gts, rule="relaxed", dilate_mm=2.0, cover_frac=0
                         near.append(i)
             if near:
                 got.add(gk[min(near, key=lambda i: d[i])])
-            if rule == "relaxed":                                                         # (c)
+            node_vox = sum(ov_cands.get(p["id"], {}).values())
+            if rule == "relaxed" and node_vox >= cover_purity * p["n_vox"]:                # (c)
                 for g_id, n in ov_cands.get(p["id"], {}).items():
                     g = gts.get(g_id)
                     if g is None:
@@ -168,8 +171,8 @@ def match_case(cc, comps, inst, gts, rule="relaxed", dilate_mm=2.0, cover_frac=0
             status = "dup"
         elif got:                                   # only ignore nodes
             status = "ignored"
-        elif set(ov_cands.get(p["id"], {})) & ignore_ids:
-            status = "ignored"
+        elif sum(n for g, n in ov_cands.get(p["id"], {}).items() if g in ignore_ids) >= cover_purity * p["n_vox"]:
+            status = "ignored"          # mostly on an ignore node (a big blob merely touching one stays an FP)
         else:
             status = "fp"
         recs.append({"score": p["score"], "volume_mm3": p["volume_mm3"], "level": p["level"],
@@ -180,11 +183,11 @@ def match_case(cc, comps, inst, gts, rule="relaxed", dilate_mm=2.0, cover_frac=0
 
 
 def evaluate_detection(prob, inst, info, spacing, thorax=None, thr_hi=0.5, thr_lo=0.1, min_volume_mm3=0.0,
-                       rules=RULES, dilate_mm=2.0, cover_frac=0.5):
+                       rules=RULES, dilate_mm=2.0, cover_frac=0.5, cover_purity=0.2):
     """One case -> {rule: (records, per_target)} for froc() / detection_summary()."""
     cc, comps = candidates(prob, spacing, thorax, thr_hi, thr_lo, min_volume_mm3)
     gts = gt_nodes(inst, spacing, info)
-    return {r: match_case(cc, comps, inst, gts, r, dilate_mm, cover_frac) for r in rules}
+    return {r: match_case(cc, comps, inst, gts, r, dilate_mm, cover_frac, cover_purity) for r in rules}
 
 
 def froc(case_results, fps=FROC_FPS):
