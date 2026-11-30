@@ -97,9 +97,13 @@ def candidates(prob, spacing, thorax=None, thr_hi=0.5, thr_lo=0.1, min_volume_mm
     keep_lo = np.setdiff1d(np.arange(1, n_lo + 1), lo_with_hi)
     lut = np.zeros(n_lo + 1, np.int32)
     lut[keep_lo] = np.arange(n_hi + 1, n_hi + 1 + len(keep_lo))
-    cc = cc_hi.astype(np.int32)
-    lo_only = lut[cc_lo]
-    cc[lo_only > 0] = lo_only[lo_only > 0]
+    cc = cc_hi.astype(np.int32, copy=False)
+    del hi, lo, cc_hi
+    lo_only = lut[cc_lo]                 # full-size int32; freed right after use (host RAM)
+    del cc_lo
+    sel = lo_only > 0
+    cc[sel] = lo_only[sel]
+    del lo_only, sel
     n = n_hi + len(keep_lo)
     if n == 0:
         return cc, []

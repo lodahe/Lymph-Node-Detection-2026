@@ -16,6 +16,7 @@ This project continues our earlier LN work ([He and Higgins, SPIE Medical Imagin
 - [Environments](#environments)
 - [Usage](#usage)
 - [Evaluation](#evaluation)
+- [Results](#results)
 - [Conventions](#conventions)
 - [Reference](#reference)
 
@@ -71,6 +72,7 @@ LNDetection_2026/
 ├── notebooks/                  rerunnable analysis / training notebooks (outputs stripped)
 ├── experiments/configs/        training configs (swinunetr_ctonly.yaml)
 └── docs/                       setup notes (Swin UNETR, TotalSegmentator)
+    └── results/                dated result summaries + metric tables (CSV, no images)
 ```
 
 Not tracked (see `.gitignore`): `data/`, `experiments/` (except `configs/`), `models/`, `nnunet/`, and all images, checkpoints and QC figures.
@@ -361,6 +363,17 @@ The evaluation is node-level detection, implemented in `src/lnd/seg/metrics.py`.
 - **Summary.** FROC sensitivity at 1/2/4/8 FP per case, and CPM (their mean). Also reported: recall and FP/case at 0.5, recall by node size, and Dice.
 
 Main API: `evaluate_detection(...)` returns `{"relaxed": ..., "strict": ...}`, then `froc(...)`, `summarize_detection(...)` and `case_row(...)` turn the results into summaries and per-case tables.
+
+## Results
+
+Validation results (5-fold CV on the 36 non-test cases, 0.8 mm grid, no post-processing). The 5 locked test cases have not been evaluated yet. Details and tables: [`docs/results/`](docs/results/).
+
+| Model | Relaxed CPM | Sens @ 1 / 2 / 4 / 8 FP | Strict CPM | Dice | Summary |
+|---|---|---|---|---|---|
+| Swin UNETR, SSL init (`model_swinvit.pt`) | 0.537 | 0.41 / 0.50 / 0.58 / 0.65 | 0.389 | 0.455 | [2026-11-30](docs/results/2026-11-30_swinunetr_ssl_vs_vocomniB.md) |
+| Swin UNETR, VoComni-B init (`VoComni_B.pt`) | **0.618** | 0.49 / 0.59 / 0.67 / 0.73 | **0.458** | **0.503** | [2026-11-30](docs/results/2026-11-30_swinunetr_ssl_vs_vocomniB.md) |
+
+Mean over 5 folds of each fold's `best.pt`, all re-evaluated with the current relaxed rule. VoComni-B is also higher on every fold at fixed iterations (6k / 8k / 10k), and is now the default Swin UNETR init. nnU-Net v2 results will be added here.
 
 ---
 
