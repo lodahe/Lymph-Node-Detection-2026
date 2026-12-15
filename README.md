@@ -52,6 +52,8 @@ LNDetection_2026/
 │   ├── ln_stats.py             per-node statistics (legacy stats notebook)
 │   ├── nodes.py                node instances, size measures (SA/LA), target / ignore rules
 │   ├── splits.py               locked test set + patient-level K-fold CV
+│   ├── nnunet/
+│   │   └── nnUNetTrainer_LND.py nnU-Net trainers with VoCo / own pretrained weights, snapshots every 10 epochs
 │   ├── seg/                    segmentation / detection
 │   │   ├── pipeline.py         MONAI transforms, model construction, sliding-window inference
 │   │   ├── infer.py            predict one case, map back to the cropped and full grid
@@ -63,11 +65,15 @@ LNDetection_2026/
 │       ├── io.py, landmarks.py, airway.py, pipeline.py, qc.py
 ├── tools/                      command-line scripts
 │   ├── build_raw_dataset.py    rebuild data/raw with the true spacing
-│   ├── run_totalseg.py         TotalSegmentator on all cases (handles VNS orientation)
+│   ├── run_totalseg.py         TotalSegmentator on all cases (handles VNS orientation; --raw_dir / --out_dir for NIH)
 │   ├── make_station_maps.py    station maps + QC figures
 │   ├── get_pretrained.py       fetch the pretrained Swin encoders into models/pretrained/
 │   ├── check_env.py            environment, GPU, and data-loading self test
 │   ├── train_swinunetr.py      CLI training (same code path as notebook 05)
+│   ├── nih_dicom_download.py   download the NIH CT Lymph Nodes DICOM (idc-index)
+│   ├── build_nih_dataset.py    NIH + Bouget labels → VNS raw convention, ROI crop, node table
+│   ├── run_nih_cv.py           headless NIH 5-fold nnU-Net training + evaluation (same steps as notebook 17)
+│   ├── run_nih_after_crop.bat  waits for the NIH crop, then starts run_nih_cv.py
 │   └── predict_swinunetr.py    CLI prediction + metrics (same code path as notebook 06)
 ├── notebooks/                  rerunnable analysis / training notebooks (outputs stripped)
 ├── experiments/configs/        training configs (swinunetr_ctonly.yaml)
@@ -120,7 +126,13 @@ Naming: `<data>` is the dataset/split tag (`n41` = 41-case split); `<init>` / `<
 | `07_node_instances` | node IDs, node table, `ln_label_v2` and variant B labels | lndtrain |
 | `08_qc_label_overlay` | visual QC of labels on the raw CT | lndtrain |
 | `10_nnunet_prepare` | nnU-Net v2 dataset conversion, plan/preprocess, fixed `splits_final.json` | lndnnunet |
-| `11_nnunet_train` | nnU-Net v2 training, one fold at a time | lndnnunet |
+| `10b_nnunet_voco_setup` | VoCo weights → nnU-Net (`VoComni_nnunet.pt`), `nnUNetPlans_VoCo`, trainer install | lndnnunet |
+| `11_nnunet_train` | nnU-Net v2 training (Dataset501) | lndnnunet |
+| `12_nnunet_snapshot_eval` | detection evaluation of the 10-epoch snapshots, CV summary, comparison with Swin UNETR | lndnnunet |
+| `13_miss_analysis` | per-node miss analysis: contrast, vessel contact, TotalSegmentator overlap, station group | lndnnunet |
+| `14_nnunet_prior_prepare` | prior-channel datasets 502 (anatomy), 503 (station), 504 (both) | lndnnunet |
+| `15_nnunet_prior_train_eval` | train and evaluate 502–504, ablation tables | lndnnunet |
+| `17_nnunet_nih_cv` | NIH / Bouget Dataset511: conversion check, plan, 5-fold training and evaluation | lndnnunet |
 
 Run notebooks with the repository root as the project folder, as described in each notebook's first cell.
 
@@ -366,14 +378,33 @@ Main API: `evaluate_detection(...)` returns `{"relaxed": ..., "strict": ...}`, t
 
 ## Results
 
-Validation results (5-fold CV on the 36 non-test cases, 0.8 mm grid, no post-processing). The 5 locked test cases have not been evaluated yet. Details and tables: [`docs/results/`](docs/results/).
+No post-processing in any number below. Details and tables: [`docs/results/`](docs/results/).
 
-| Model | Relaxed CPM | Sens @ 1 / 2 / 4 / 8 FP | Strict CPM | Dice | Summary |
+### Our data (5-fold CV on the 36 non-test cases, 394 target nodes)
+
+The 5 locked test cases have not been evaluated yet.
+
+| Model | Relaxed CPM | Sens @ 1 / 2 / 4 / 8 FP | Strict CPM | Recall @ 0.5 | Summary |
 |---|---|---|---|---|---|
-| Swin UNETR, SSL init (`model_swinvit.pt`) | 0.537 | 0.41 / 0.50 / 0.58 / 0.65 | 0.389 | 0.455 | [2026-11-30](docs/results/2026-11-30_swinunetr_ssl_vs_vocomniB.md) |
-| Swin UNETR, VoComni-B init (`VoComni_B.pt`) | **0.618** | 0.49 / 0.59 / 0.67 / 0.73 | **0.458** | **0.503** | [2026-11-30](docs/results/2026-11-30_swinunetr_ssl_vs_vocomniB.md) |
+| Swin UNETR, SSL init (`model_swinvit.pt`) | 0.537 | 0.41 / 0.50 / 0.58 / 0.65 | 0.389 | | [2026-11-30](docs/results/2026-11-30_swinunetr_ssl_vs_vocomniB.md) |
+| Swin UNETR, VoComni-B init (`VoComni_B.pt`), best.pt | **0.618** | 0.49 / 0.59 / 0.67 / 0.73 | 0.458 | 0.75 | [2026-11-30](docs/results/2026-11-30_swinunetr_ssl_vs_vocomniB.md) |
+| nnU-Net v2, VoCo init, 150 ep, CT only (Dataset501) | 0.552 ± 0.056 | 0.38 / 0.49 / 0.61 / 0.73 | 0.451 | **0.76** | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
+| nnU-Net + anatomy prior channels (502) | 0.553 ± 0.068 | | 0.434 | 0.73 | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
+| nnU-Net + station prior channels (503) | 0.530 ± 0.079 | | 0.428 | 0.71 | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
+| nnU-Net + anatomy + station (504) | 0.576 ± 0.080 | | 0.453 | 0.74 | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
 
-Mean over 5 folds of each fold's `best.pt`, all re-evaluated with the current relaxed rule. VoComni-B is also higher on every fold at fixed iterations (6k / 8k / 10k), and is now the default Swin UNETR init. nnU-Net v2 results will be added here.
+Mean over 5 folds. Swin UNETR `best.pt` is selected on the validation fold (optimistic); nnU-Net uses the final epoch. Swin numbers are on the 0.8 mm grid, nnU-Net on the native grid. The prior channels do not give a significant gain.
+
+### Public data: NIH CT Lymph Nodes with Bouget labels (5-fold CV inside NIH)
+
+nnU-Net v2, VoCo init, 150 epochs, trained and validated on NIH only. 85 cases (`nih_006` without targets and the outlier `nih_016` left out). Same ROI crop, labels and evaluation as for our data.
+
+| Targets | Nodes | Relaxed CPM | Sens @ 1 / 2 / 4 / 8 FP | Sens @ 3 / 6 FP | Strict CPM | Recall @ 0.5 | FP/case @ 0.5 |
+|---|---|---|---|---|---|---|---|
+| All annotated nodes (SA ≥ 5 mm) | 1330 | **0.714 ± 0.040** | 0.58 / 0.70 / 0.77 / 0.81 | 0.74 / 0.80 | 0.375 | 0.79 | 5.6 |
+| Enlarged nodes only (SA ≥ 10 mm) | 622 | **0.850 ± 0.042** | 0.76 / 0.85 / 0.89 / 0.91 | 0.87 / 0.90 | 0.412 | 0.90 | 5.6 |
+
+For the enlarged-only rows, nodes of 5–10 mm are ignore nodes (a hit on them is neither TP nor FP). Summary, per-fold numbers, recall by size/station and published results for context: [2026-12-14](docs/results/2026-12-14_nnunet_nih_bouget_cv.md).
 
 ---
 

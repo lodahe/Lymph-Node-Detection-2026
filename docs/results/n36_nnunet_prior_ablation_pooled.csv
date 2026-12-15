@@ -1,0 +1,5 @@
+dataset,input,folds_done,dice_mean,relaxed_sens@1,relaxed_sens@2,relaxed_sens@4,relaxed_sens@8,relaxed_cpm,relaxed_max_sens,relaxed_fp_per_case_at_max,n_targets,relaxed_recall@thr,relaxed_fp_per_case@thr,overlap_recall,strict_sens@1,strict_sens@2,strict_sens@4,strict_sens@8,strict_cpm,strict_max_sens,strict_fp_per_case_at_max,strict_recall@thr,strict_fp_per_case@thr
+501,CT,5,0.5434,0.3934,0.5076,0.6244,0.731,0.5641,0.7817,11.6389,394,0.7589,10.0556,0.7919,0.269,0.3934,0.5051,0.6396,0.4518,0.7132,14.1667,0.6929,12.3333
+502,CT+anatomy,5,0.5352,0.3249,0.4645,0.6345,0.7234,0.5368,0.7462,10.4444,394,0.731,8.7222,0.7589,0.2183,0.3325,0.4949,0.6091,0.4137,0.6701,13.0833,0.6548,11.0556
+503,CT+station,5,0.5337,0.2868,0.4772,0.6193,0.7056,0.5222,0.7259,9.8333,394,0.7056,8.0,0.736,0.1929,0.3198,0.4772,0.6091,0.3997,0.6548,12.0833,0.6396,10.0278
+504,CT+anatomy+station,5,0.5466,0.3858,0.5203,0.6599,0.731,0.5742,0.7741,11.5,394,0.7386,9.6667,0.7817,0.2563,0.3731,0.533,0.6396,0.4505,0.7056,13.6389,0.665,11.6389

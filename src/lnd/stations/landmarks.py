@@ -48,6 +48,8 @@ def find_landmarks(c):
         else:
             notes.append("airway: %s not found" % k)
     L["z_trachea_top"] = int(paths["trachea_path"][:, 0].min())
+    for k in P.get("fallback", ()):
+        notes.append("airway: %s from fallback length (lobar split not found)" % k)
 
     # aortic arch: top = highest aorta voxel; bottom = first slice where ascending and
     # descending aorta are separate (2 components of at least 1 cm^2)

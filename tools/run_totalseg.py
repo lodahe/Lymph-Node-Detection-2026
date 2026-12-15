@@ -4,6 +4,8 @@ Usage (from the LNDetection_2026 folder, in the `totalseg` conda env; no output 
     python tools/run_totalseg.py --all                      # default tasks: total lung_vessels trunk_cavities
     python tools/run_totalseg.py --cases 20349_3_11 20349_3_13
     python tools/run_totalseg.py --all --tasks heartchambers_highres   # after the licence is set
+    python tools/run_totalseg.py --all --tasks total_prior             # extra structures for the anatomy prior
+    python tools/run_totalseg.py --all --tasks trunk_cavities --raw_dir data/raw/nih --out_dir data/processed/totalseg_nih
 
 Screen: one line per task (OK / FAILED, seconds, progress, ETA); same lines in run_progress.txt.
 Full TotalSegmentator output of every task: data/processed/totalseg/logs/<case>_<task>.log
@@ -65,9 +67,15 @@ TOTAL_ROI = [
 # Trevor uses the lung apex instead), heart (pericardium from trunk_cavities covers it), thyroid,
 # carotid / subclavian arteries, brachiocephalic trunk, C6/C7.
 
+# Extra structures for the anatomy prior (2026-12-04). Not needed by the station rules, so they were left out of
+# TOTAL_ROI; a separate task keeps .done_total valid and only adds these masks to the case folders.
+PRIOR_ROI = ["heart", "brachiocephalic_trunk", "common_carotid_artery_left", "common_carotid_artery_right",
+             "subclavian_artery_left", "subclavian_artery_right", "thyroid_gland", "inferior_vena_cava"]
+
 TASKS = {
     # task: (roi_subset, needs licence, masks kept on disk)
     "total": (TOTAL_ROI, False, None),                                        # None = keep all it returns
+    "total_prior": (PRIOR_ROI, False, None),                                  # anatomy prior extras (run on demand)
     "lung_vessels": (None, False, ["lung_airways", "lung_arteries"]),       # airway tree; arteries = PA stand-in
     "trunk_cavities": (None, False, ["thoracic_cavity", "mediastinum", "pericardium"]),
     "heartchambers_highres": (None, True, ["pulmonary_artery"]),            # optional, needs free academic licence
@@ -186,7 +194,15 @@ def main():
     ap.add_argument("--device", default="gpu")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--nr_thr_saving", type=int, default=1, help="TS saving workers (more = faster but more RAM)")
+    ap.add_argument("--raw_dir", default=None, help="input root with <case>/ct.nii.gz (default data/raw/mipl_hr); "
+                                                    "relative paths are relative to the project folder")
+    ap.add_argument("--out_dir", default=None, help="output root (default data/processed/totalseg)")
     args = ap.parse_args()
+    global RAW, OUT
+    if args.raw_dir:
+        RAW = Path(args.raw_dir) if Path(args.raw_dir).is_absolute() else ROOT / args.raw_dir
+    if args.out_dir:
+        OUT = Path(args.out_dir) if Path(args.out_dir).is_absolute() else ROOT / args.out_dir
 
     exe = find_ts_cli()
     cases = sorted(p.name for p in RAW.iterdir() if (p / "ct.nii.gz").exists()) if args.all else args.cases

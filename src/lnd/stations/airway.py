@@ -16,6 +16,9 @@ from skimage.morphology import skeletonize
 
 LOBES = ["RUL", "RML", "RLL", "LUL", "LLL"]           # vote index 1..5
 RIGHT, LEFT = (1, 2, 3), (4, 5)
+# Fallback lengths (mm) along the main skeleton path when the lobar split cannot be found from the lobe votes
+# (e.g. incomplete TS airway / lobe masks). Typical adult lengths: RMB ~20, BI ~25, LMB ~45 mm.
+FALLBACK_MM = {"RMB": 20.0, "BI": 25.0, "LMB": 45.0}
 _N26 = [(dz, dy, dx) for dz in (-1, 0, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dz, dy, dx) != (0, 0, 0)]
 
 
@@ -150,6 +153,7 @@ class AirwayTree(object):
         r0, l0 = rl
         res["carina"] = carina
         res["trachea_path"] = self.path(self.root, carina)
+        fallback = []
         rul_node, ch = self.walk_until_split(r0, split((1,), (2, 3)))
         if ch:
             res["RMB"] = self.path(carina, rul_node)
@@ -159,9 +163,19 @@ class AirwayTree(object):
                 res["BI"] = self.path(rul_node, rml_node)
                 res["RML"] = self.walk_mm(ch2[0], 15)
                 res["RLL"] = self.walk_mm(ch2[1], 15)
+            else:   # lobe votes do not separate RML / RLL: follow the main path for a typical BI length
+                res["BI"] = self.walk_mm(ch[1], FALLBACK_MM["BI"])
+                fallback.append("BI")
+        else:       # no RUL split found: follow the right main branch for a typical RMB length
+            res["RMB"] = self.path(carina, r0) + self.walk_mm(r0, FALLBACK_MM["RMB"])[1:]
+            fallback.append("RMB")
         lb_node, ch = self.walk_until_split(l0, split((4,), (5,)))
         if ch:
             res["LMB"] = self.path(carina, lb_node)
             res["LUL"] = self.walk_mm(ch[0], 15)
             res["LLL"] = self.walk_mm(ch[1], 15)
+        else:       # no LUL / LLL split found: follow the left main branch for a typical LMB length
+            res["LMB"] = self.path(carina, l0) + self.walk_mm(l0, FALLBACK_MM["LMB"])[1:]
+            fallback.append("LMB")
+        res["fallback"] = tuple(fallback)   # tuple, so callers that collect list-valued paths skip it
         return res

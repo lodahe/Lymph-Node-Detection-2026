@@ -1,0 +1,18 @@
+group,grouping,n,recall
+10-15,size,361,0.898
+15-20,size,163,0.877
+5-7,size,309,0.544
+7-10,size,399,0.812
+>=20,size,98,0.939
+L_hilar,station_group,128,0.805
+L_paratracheal,station_group,116,0.836
+R_hilar,station_group,121,0.843
+R_paratracheal,station_group,321,0.882
+low_cervical,station_group,51,0.549
+other / undefined,station_group,110,0.755
+posterior,station_group,155,0.742
+prevascular_AP,station_group,235,0.719
+subcarinal,station_group,93,0.763
+1.0,slice_mm,1058,0.805
+1.25,slice_mm,267,0.734
+1.5,slice_mm,5,0.6
