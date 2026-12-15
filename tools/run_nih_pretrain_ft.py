@@ -28,7 +28,7 @@ def main():
     #
     # | stage | data | init | trainer / folder |
     # |---|---|---|---|
-    # | A. pretrain | Dataset511 NIH, **85 cases** (all except `nih_006`, `nih_016`) = extra fold 5 | VoCo (`VoComni_nnunet.pt`) | `nnUNetTrainer_VoCo_150ep`, `Dataset511_NIHBouget/.../fold_5` |
+    # | A. pretrain | Dataset511 NIH. Default: **reuse the notebook 17 CV model of fold 1** (69 training cases, trained without the outlier `nih_016`); option: train a new model on all 85 cases (extra fold 5) | VoCo (`VoComni_nnunet.pt`) | `nnUNetTrainer_VoCo_150ep`, `Dataset511_NIHBouget/.../fold_1` (or `fold_5`) |
     # | B. fine-tune | Dataset501 (ours), same 5 folds as 501 | stage A `checkpoint_final.pth` (every tensor, heads included) | `nnUNetTrainer_NIHft_150ep`, `Dataset501_LNDv2/nnUNetTrainer_NIHft_150ep__nnUNetPlans_VoCo__3d_fullres` |
     # | baseline | Dataset501 | VoCo | `nnUNetTrainer_VoCo_150ep` (already trained and evaluated) |
     #
@@ -41,7 +41,9 @@ def main():
     # for enlarged nodes only (SA ≥ 10 mm; smaller target nodes re-scored as ignore), subgroup recall (notebook 13 features)
     # and nodes gained / lost against 501.
     #
-    # Time: stage A ≈ one NIH fold (~2.4 h); stage B ≈ 5 × 501 folds (~2.7 h each). Every training cell can be stopped and
+    # `PRE_FROM_CV_FOLD = 1` (default) skips stage A training; `None` trains the 85-case model first.
+    #
+    # Time: stage A 0 h when reused (~2.4 h when trained); stage B ≈ 5 × 501 folds (~2.7 h each). Every training cell can be stopped and
     # re-run: finished folds are skipped, an interrupted fold resumes from its last checkpoint (`--c`).
     # Headless: `tools\run_nih_pretrain_ft.bat` (runs `tools/run_nih_pretrain_ft.py`, generated from this notebook).
     #
@@ -62,8 +64,10 @@ def main():
     # stage A: NIH pretraining
     NIH_ID, NIH_NAME = 511, "NIHBouget"
     PRE_TRAINER = "nnUNetTrainer_VoCo_150ep"
-    PRE_FOLD = 5                                              # extra fold appended to Dataset511 splits_final.json
-    PRE_EXCLUDE = ["nih_006", "nih_016"]                      # no target / outlier: kept out of pretraining (used as its "val")
+    PRE_FROM_CV_FOLD = 1                                      # reuse this notebook-17 CV fold model (its val set holds nih_016);
+                                                              # None = train a new model on all cases except PRE_EXCLUDE
+    PRE_EXCLUDE = ["nih_006", "nih_016"]                      # no target / outlier: kept out of the new 85-case model
+    PRE_FOLD = PRE_FROM_CV_FOLD if PRE_FROM_CV_FOLD is not None else 5   # 5 = extra fold appended to splits_final.json
     VOCO_WEIGHTS = ROOT / "models/pretrained/VoComni_nnunet.pt"
 
     # stage B: fine-tuning on our data
@@ -85,8 +89,9 @@ def main():
     ENLARGED_MM = 10.0
     OUT = NNUNET_BASE / "nnUNet_results" / "nih_pretrain_ft"
     EXPORT = True
-    EXPORT_TAG_PRE = "nih85_nnunet-vocomniNnunet150"           # models/trained/<tag>_all  (stage A)
-    EXPORT_TAG_FT = "n41_nnunet-nih85Pre150Ft150"              # models/trained/<tag>_fold<k>  (stage B)
+    EXPORT_TAG_PRE = "nih85_nnunet-vocomniNnunet150"           # models/trained/<tag>_all  (stage A, only when trained here)
+    EXPORT_TAG_FT = ("n41_nnunet-nih85Pre150Ft150" if PRE_FROM_CV_FOLD is None      # models/trained/<tag>_fold<k>  (stage B)
+                     else f"n41_nnunet-nihCvF{PRE_FROM_CV_FOLD}Pre150Ft150")
 
     # ---- nnU-Net environment + command-line helpers ----
     RAW = NNUNET_BASE / "nnUNet_raw"
@@ -199,9 +204,17 @@ def main():
     sp_path = PRE / NIH_DS / "splits_final.json"
     nih_splits = json.loads(sp_path.read_text())
     nih_cases = sorted({c for s in nih_splits[:5] for c in s["val"]})
-    assert all(c in nih_cases for c in PRE_EXCLUDE), PRE_EXCLUDE
     pre_split = {"train": sorted(set(nih_cases) - set(PRE_EXCLUDE)), "val": sorted(PRE_EXCLUDE)}
-    if len(nih_splits) > PRE_FOLD:
+    if PRE_FROM_CV_FOLD is not None:
+        pre_split = nih_splits[PRE_FROM_CV_FOLD]
+        print(f"reusing CV fold {PRE_FROM_CV_FOLD}: trained on {len(pre_split['train'])} cases; "
+              f"excluded cases in its training set: {[c for c in PRE_EXCLUDE if c in pre_split['train']] or 'none'}")
+        assert "nih_016" not in pre_split["train"], "this fold was trained with the outlier nih_016: pick the fold whose val holds it"
+    else:
+        assert all(c in nih_cases for c in PRE_EXCLUDE), PRE_EXCLUDE
+    if PRE_FROM_CV_FOLD is not None:
+        pass
+    elif len(nih_splits) > PRE_FOLD:
         assert nih_splits[PRE_FOLD] == pre_split, f"{sp_path} has a different fold {PRE_FOLD}"
         print(f"fold {PRE_FOLD} already in {sp_path.name}")
     else:
@@ -215,9 +228,9 @@ def main():
     print("501 folds:", [len(s["val"]) for s in ref_splits[:5]], "validation cases")
     print("501 baseline final checkpoints:", [f for f in FOLDS if (MODEL_DIRS["base"] / f"fold_{f}" / "checkpoint_final.pth").exists()])
 
-    # ## 2. Stage A: pretrain on the 85 NIH cases (VoCo init, 150 epochs)
+    # ## 2. Stage A: NIH model (reused CV fold by default; otherwise trained on 85 NIH cases, VoCo init, 150 epochs)
 
-    if RUN_PRETRAIN:
+    if RUN_PRETRAIN and PRE_FROM_CV_FOLD is None:
         t0 = time.time()
         train_fold(NIH_ID, NIH_DS, PRE_TRAINER, PRE_FOLD, VOCO_WEIGHTS, LOG_DIR)
         print(f"stage A done ({(time.time() - t0) / 3600:.1f} h)")
@@ -279,7 +292,7 @@ def main():
         if "ema_pseudo_dice" in a: ax[0].plot(a.index, a["ema_pseudo_dice"], label="EMA pseudo Dice")
         if "train_loss" in a: ax[0].plot(a.index, a["train_loss"], label="train loss")
         print(f"stage A: epoch {int(a.index.max()) + 1}{' (final)' if PRE_CKPT.exists() else ''}")
-    ax[0].set_title(f"stage A: NIH 85 cases (fold {PRE_FOLD})")
+    ax[0].set_title(f"stage A: NIH fold {PRE_FOLD} ({len(pre_split['train'])} training cases)")
     for f in FOLDS:
         b = parse_log(MODEL_DIRS["base"] / f"fold_{f}")
         d = parse_log(MODEL_DIRS["ft"] / f"fold_{f}")
@@ -490,7 +503,7 @@ def main():
         print("exported", dst)
 
     if EXPORT:
-        if PRE_CKPT.exists():
+        if PRE_CKPT.exists() and PRE_FROM_CV_FOLD is None:
             export(PRE_DIR / f"fold_{PRE_FOLD}", PRE_DIR, ROOT / "models/trained" / f"{EXPORT_TAG_PRE}_all", {
                 "dataset": NIH_DS, "data": "NIH CT Lymph Nodes mediastinal, Bouget labels", "trainer": PRE_TRAINER, "plans": PLANS,
                 "fold": PRE_FOLD, "train_cases": pre_split["train"] if "pre_split" in dir() else None, "excluded": PRE_EXCLUDE,
@@ -504,7 +517,7 @@ def main():
             dst = ROOT / "models/trained" / f"{EXPORT_TAG_FT}_fold{f}"
             export(fd, MODEL_DIRS["ft"], dst, {
                 "dataset": SRC_DS, "trainer": FT_TRAINER, "plans": PLANS, "configuration": CONFIG, "fold": f, "epoch": FINAL_EP,
-                "pretrained": f"{NIH_DS} {PRE_TRAINER} fold {PRE_FOLD} checkpoint_final.pth (VoCo -> NIH 85 cases)",
+                "pretrained": f"{NIH_DS} {PRE_TRAINER} fold {PRE_FOLD} checkpoint_final.pth (VoCo -> NIH, {len(pre_split['train'])} cases)",
                 "eval_grid": "original", "tta": USE_TTA, "val_cases": sorted(ref_splits[f]["val"]),
                 **({f"{s}_{k}": float(v) for s in fr.index for k, v in fr.loc[s, cols].items()} if len(fr) else {})})
             if len(cdf):
