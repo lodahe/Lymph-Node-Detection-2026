@@ -59,6 +59,7 @@ LNDetection_2026/
 │   │   ├── infer.py            predict one case, map back to the cropped and full grid
 │   │   ├── losses.py           CE + Dice with an ignore label
 │   │   ├── metrics.py          Dice, node-level detection (relaxed / strict hit rules), FROC, CPM
+│   │   ├── subset.py           re-score cached detections for a subset of nodes (e.g. enlarged only)
 │   │   ├── pretrained.py       load MONAI-SSL / VoCo / own checkpoints into SwinUNETR
 │   │   └── station_prior.py    station-group input channels and auxiliary station head
 │   └── stations/               rule-based IASLC station maps from TotalSegmentator masks
@@ -74,6 +75,7 @@ LNDetection_2026/
 │   ├── build_nih_dataset.py    NIH + Bouget labels → VNS raw convention, ROI crop, node table
 │   ├── run_nih_cv.py           headless NIH 5-fold nnU-Net training + evaluation (same steps as notebook 17)
 │   ├── run_nih_after_crop.bat  waits for the NIH crop, then starts run_nih_cv.py
+│   ├── run_nih_pretrain_ft.py/.bat  headless experiment 2a (same steps as notebook 18)
 │   └── predict_swinunetr.py    CLI prediction + metrics (same code path as notebook 06)
 ├── notebooks/                  rerunnable analysis / training notebooks (outputs stripped)
 ├── experiments/configs/        training configs (swinunetr_ctonly.yaml)
@@ -133,6 +135,7 @@ Naming: `<data>` is the dataset/split tag (`n41` = 41-case split); `<init>` / `<
 | `14_nnunet_prior_prepare` | prior-channel datasets 502 (anatomy), 503 (station), 504 (both) | lndnnunet |
 | `15_nnunet_prior_train_eval` | train and evaluate 502–504, ablation tables | lndnnunet |
 | `17_nnunet_nih_cv` | NIH / Bouget Dataset511: conversion check, plan, 5-fold training and evaluation | lndnnunet |
+| `18_nnunet_nih_pretrain_finetune` | experiment 2a: pretrain on 85 NIH cases, fine-tune 5-fold on our data, compare with 501 (all / enlarged nodes) | lndnnunet |
 
 Run notebooks with the repository root as the project folder, as described in each notebook's first cell.
 
