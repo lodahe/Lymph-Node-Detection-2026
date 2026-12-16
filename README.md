@@ -76,6 +76,7 @@ LNDetection_2026/
 │   ├── run_nih_cv.py           headless NIH 5-fold nnU-Net training + evaluation (same steps as notebook 17)
 │   ├── run_nih_after_crop.bat  waits for the NIH crop, then starts run_nih_cv.py
 │   ├── run_nih_pretrain_ft.py/.bat  headless experiment 2a (same steps as notebook 18)
+│   ├── run_501_on_nih.py/.bat  headless external test of the 501 models on NIH (same steps as notebook 19)
 │   └── predict_swinunetr.py    CLI prediction + metrics (same code path as notebook 06)
 ├── notebooks/                  rerunnable analysis / training notebooks (outputs stripped)
 ├── experiments/configs/        training configs (swinunetr_ctonly.yaml)
@@ -136,6 +137,7 @@ Naming: `<data>` is the dataset/split tag (`n41` = 41-case split); `<init>` / `<
 | `15_nnunet_prior_train_eval` | train and evaluate 502–504, ablation tables | lndnnunet |
 | `17_nnunet_nih_cv` | NIH / Bouget Dataset511: conversion check, plan, 5-fold training and evaluation | lndnnunet |
 | `18_nnunet_nih_pretrain_finetune` | experiment 2a: pretrain on 85 NIH cases, fine-tune 5-fold on our data, compare with 501 (all / enlarged nodes) | lndnnunet |
+| `19_nnunet_501_on_nih` | external test: the five Dataset501 models (+ ensemble) on NIH / Bouget, all vs enlarged nodes, vs NIH in-domain CV | lndnnunet |
 
 Run notebooks with the repository root as the project folder, as described in each notebook's first cell.
 
