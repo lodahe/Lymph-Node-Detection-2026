@@ -1,6 +1,6 @@
 # ---- Data: not public (data-use agreement) ----
-data/
-nnunet/
+/data/
+/nnunet/
 *.nii
 *.nii.gz
 *.nrrd
@@ -13,9 +13,10 @@ nnunet/
 *.npy
 
 # ---- Models / runs ----
-models/
-experiments/*
-!experiments/configs/
+# (rules anchored with / so that e.g. src/lnd/nnunet/ is not ignored)
+/models/
+/experiments/*
+!/experiments/configs/
 *.pt
 *.pth
 *.ckpt
@@ -40,3 +41,7 @@ __pycache__/
 .env
 .vscode/
 .idea/
+
+# ---- LNReviewTool: sample ROI files may come from patient cases ----
+LNReviewTool/samples/
+*.iroi

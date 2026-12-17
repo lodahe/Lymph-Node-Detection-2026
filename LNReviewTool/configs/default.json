@@ -1,0 +1,152 @@
+{
+  "project_root": "..",
+  "raw_dir": "data/raw/mipl_hr",
+  "totalseg_dir": "data/processed/totalseg",
+  "crop_dir": "data/processed/ts_cavity_crop",
+  "ts_layers": {
+    "thoracic_cavity": {
+      "color": [
+        80,
+        160,
+        255
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "mediastinum": {
+      "color": [
+        255,
+        120,
+        200
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "trachea": {
+      "color": [
+        230,
+        200,
+        150
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "esophagus": {
+      "color": [
+        180,
+        120,
+        255
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "aorta": {
+      "color": [
+        255,
+        60,
+        60
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "superior_vena_cava": {
+      "color": [
+        60,
+        90,
+        255
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "lung_arteries": {
+      "color": [
+        90,
+        140,
+        255
+      ],
+      "visible": false,
+      "show_3d": false
+    },
+    "pulmonary_vein": {
+      "color": [
+        255,
+        100,
+        100
+      ],
+      "visible": false,
+      "show_3d": false
+    }
+  },
+  "airway_masks": [
+    "trachea",
+    "lung_airways"
+  ],
+  "airway_fallback_masks": [
+    "lung_trachea_bronchia"
+  ],
+  "airway_color": [
+    230,
+    200,
+    150
+  ],
+  "thr_hi": 0.5,
+  "thr_lo": 0.1,
+  "min_volume_mm3": 0.0,
+  "restrict_to_ts_roi": true,
+  "prob_scale_auto": true,
+  "window_presets": {
+    "Mediastinum": [
+      350,
+      40
+    ],
+    "Lung": [
+      1500,
+      -600
+    ],
+    "Bone": [
+      2000,
+      400
+    ],
+    "Soft tissue": [
+      400,
+      50
+    ]
+  },
+  "default_window": "Mediastinum",
+  "mask_alpha": 0.35,
+  "candidate_alpha": 0.3,
+  "status_colors": {
+    "pending": [
+      255,
+      220,
+      0
+    ],
+    "accepted": [
+      0,
+      220,
+      90
+    ],
+    "rejected": [
+      230,
+      40,
+      40
+    ]
+  },
+  "selected_color": [
+    0,
+    255,
+    255
+  ],
+  "hide_rejected_3d": true,
+  "export_statuses": [
+    "pending",
+    "accepted"
+  ],
+  "export_name_prefix": "LN",
+  "export_color": [
+    0,
+    170,
+    255
+  ],
+  "export_opacity": 0.5
+}

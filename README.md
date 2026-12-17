@@ -79,6 +79,7 @@ LNDetection_2026/
 │   ├── run_501_on_nih.py/.bat  headless external test of the 501 models on NIH (same steps as notebook 19)
 │   └── predict_swinunetr.py    CLI prediction + metrics (same code path as notebook 06)
 ├── notebooks/                  rerunnable analysis / training notebooks (outputs stripped)
+├── LNReviewTool/               standalone review GUI (3 linked CT views + 3D, candidate editing, LNSPlanner .iroi export); see its README
 ├── experiments/configs/        training configs (swinunetr_ctonly.yaml)
 └── docs/                       setup notes (Swin UNETR, TotalSegmentator)
     └── results/                dated result summaries + metric tables (CSV, no images)

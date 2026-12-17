@@ -1,0 +1,18 @@
+# Conda env for the LN Review Tool (separate from the training and TotalSegmentator envs).
+#   conda env create -f environment.yml
+#   conda activate lndreview
+name: lndreview
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - numpy
+  - scipy
+  - scikit-image
+  - pip:
+      - PySide6>=6.6
+      - qtpy>=2.4
+      - pyvista>=0.43
+      - pyvistaqt>=0.11
+      - SimpleITK>=2.3
