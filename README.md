@@ -141,9 +141,10 @@ Naming: `<data>` is the dataset/split tag (`n41` = 41-case split); `<init>` / `<
 | `19_nnunet_501_on_nih` | external test: the five Dataset501 models (+ ensemble) on NIH / Bouget, all vs enlarged nodes, vs NIH in-domain CV | lndnnunet |
 | `20_colab_setup` | Google Colab setup: mount Drive, extract the upload bundle (`LND/colab_upload/*.tar`) to local disk, get the code (clone with a `GITHUB_TOKEN` secret, else a snapshot on Drive), install `nnunetv2==2.8.1` + our trainer, sanity check | Colab (L4) |
 | `21_joint_train` | Joint training on our data + NIH (Dataset521: 36 + 85 cases, 501 VoCo plans, VoCo init, 150 epochs, 5 folds). Self-contained Colab notebook: builds and preprocesses the dataset, trains on local disk, copies checkpoints to Drive, resumes on a new runtime | Colab (A100) |
+| `22_joint_eval` | Evaluation of the joint model: our 36 CV cases against 501 and 2a, 85 NIH cases against the NIH in-domain CV and the 501 ensemble; all and enlarged nodes, paired bootstrap, FROC, recall by subgroup. Self-contained; per-case cache and tables on Drive (`LND/nnUNet_results/joint_eval`) | Colab (L4) |
 
 Run notebooks with the repository root as the project folder, as described in each notebook's first cell.
-On Colab, run `20_colab_setup` first in each new runtime (`21_joint_train` does its own setup); it sets `LND_ROOT=/content/LNDetection_2026`, which the other notebooks read.
+On Colab, run `20_colab_setup` first in each new runtime (`21_joint_train` and `22_joint_eval` do their own setup); it sets `LND_ROOT=/content/LNDetection_2026`, which the other notebooks read.
 
 ---
 
