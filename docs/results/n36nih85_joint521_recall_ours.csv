@@ -1,0 +1,22 @@
+grouping,group,n,joint,501,2a
+all,all,394,0.789,0.759,0.774
+size,5-7,154,0.649,0.701,0.727
+size,7-10,134,0.821,0.746,0.746
+size,10-15,66,0.924,0.864,0.848
+size,15-20,29,1.0,0.862,0.931
+size,>=20,11,1.0,0.818,0.909
+station_group,L_hilar,60,0.767,0.667,0.7
+station_group,L_paratracheal,49,0.755,0.816,0.796
+station_group,R_hilar,43,0.814,0.744,0.744
+station_group,R_paratracheal,118,0.822,0.822,0.814
+station_group,none,10,0.7,0.3,0.3
+station_group,posterior,19,0.684,0.474,0.684
+station_group,prevascular_AP,51,0.784,0.784,0.843
+station_group,subcarinal,44,0.818,0.864,0.841
+contrast,low,131,0.733,0.595,0.656
+contrast,mid,131,0.779,0.794,0.817
+contrast,high,132,0.856,0.886,0.848
+touch_vessel,no,252,0.845,0.841,0.849
+touch_vessel,yes,142,0.69,0.613,0.641
+in_TS_lung_arteries,>10% inside,63,0.683,0.54,0.603
+in_TS_lung_arteries,no,331,0.81,0.801,0.807

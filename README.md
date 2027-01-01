@@ -402,8 +402,10 @@ The 5 locked test cases have not been evaluated yet.
 | nnU-Net + anatomy prior channels (502) | 0.553 ± 0.068 | | 0.434 | 0.73 | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
 | nnU-Net + station prior channels (503) | 0.530 ± 0.079 | | 0.428 | 0.71 | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
 | nnU-Net + anatomy + station (504) | 0.576 ± 0.080 | | 0.453 | 0.74 | [2026-12-13](docs/results/2026-12-13_nnunet_prior_ablation.md) |
+| nnU-Net 2a: NIH-pretrained, fine-tuned on our data | 0.566 ± 0.090 | | 0.439 | 0.77 | [2026-12-31](docs/results/2026-12-31_nnunet_joint_521.md) |
+| nnU-Net joint: our data + NIH (Dataset521) | 0.572 ± 0.074 | 0.40 / 0.51 / 0.64 / 0.73 | 0.474 | 0.79 | [2026-12-31](docs/results/2026-12-31_nnunet_joint_521.md) |
 
-Mean over 5 folds. Swin UNETR `best.pt` is selected on the validation fold (optimistic); nnU-Net uses the final epoch. Swin numbers are on the 0.8 mm grid, nnU-Net on the native grid. The prior channels do not give a significant gain.
+Mean over 5 folds. Swin UNETR `best.pt` is selected on the validation fold (optimistic); nnU-Net uses the final epoch. Swin numbers are on the 0.8 mm grid, nnU-Net on the native grid. The prior channels do not give a significant gain. Joint training with NIH does not change the overall CPM either (pooled difference to 501: −0.010, 95 % interval −0.051 to +0.055); it finds more enlarged nodes but runs at more FPs (13.7 against 10.1 per case at prob 0.5).
 
 ### Public data: NIH CT Lymph Nodes with Bouget labels (5-fold CV inside NIH)
 
@@ -415,6 +417,18 @@ nnU-Net v2, VoCo init, 150 epochs, trained and validated on NIH only. 85 cases (
 | Enlarged nodes only (SA ≥ 10 mm) | 622 | **0.850 ± 0.042** | 0.76 / 0.85 / 0.89 / 0.91 | 0.87 / 0.90 | 0.412 | 0.90 | 5.6 |
 
 For the enlarged-only rows, nodes of 5–10 mm are ignore nodes (a hit on them is neither TP nor FP). Summary, per-fold numbers, recall by size/station and published results for context: [2026-12-14](docs/results/2026-12-14_nnunet_nih_bouget_cv.md).
+
+### One model for both datasets (joint training, NIH side)
+
+Relaxed CPM on the same 85 NIH cases, fold mean ± SD. The 501 models never saw NIH data (external test, pooled over the 85 cases).
+
+| Model | All nodes | Enlarged nodes | Recall / FP per case @ 0.5 |
+|---|---|---|---|
+| Trained on NIH only | **0.714 ± 0.040** | **0.850 ± 0.042** | 0.79 / 5.6 |
+| Joint: our data + NIH (Dataset521) | 0.612 ± 0.032 | 0.699 ± 0.072 | 0.86 / 12.7 |
+| Trained on our data only (501, 5-fold ensemble) | 0.461 | 0.408 | 0.62 / 7.7 |
+
+The joint model finds more nodes than the NIH-only model but has more than twice the false positives. Details: [2026-12-31](docs/results/2026-12-31_nnunet_joint_521.md).
 
 ---
 

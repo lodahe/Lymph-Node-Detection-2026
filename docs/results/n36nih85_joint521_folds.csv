@@ -1,0 +1,31 @@
+cohort,model,fold,relaxed_cpm_all,relaxed_cpm_enlarged
+ours,joint,0,0.6534,0.8906
+ours,joint,1,0.6139,0.8437
+ours,joint,2,0.534,0.7109
+ours,joint,3,0.5933,0.675
+ours,joint,4,0.4648,0.8571
+ours,501,0,0.5313,0.6094
+ours,501,1,0.6139,0.8438
+ours,501,2,0.5833,0.6719
+ours,501,3,0.5633,0.675
+ours,501,4,0.4683,0.6071
+ours,2a,0,0.5199,0.5469
+ours,2a,1,0.6709,0.875
+ours,2a,2,0.6543,0.7813
+ours,2a,3,0.4967,0.6375
+ours,2a,4,0.4859,0.6429
+NIH,joint,0,0.6085,0.6402
+NIH,joint,1,0.6285,0.6744
+NIH,joint,2,0.582,0.6331
+NIH,joint,3,0.6565,0.8
+NIH,joint,4,0.583,0.7474
+NIH,NIH only,0,0.7578,0.8561
+NIH,NIH only,1,0.7126,0.8004
+NIH,NIH only,2,0.7058,0.8147
+NIH,NIH only,3,0.7417,0.8889
+NIH,NIH only,4,0.6537,0.8918
+NIH,501 ensemble,0,0.5,0.4413
+NIH,501 ensemble,1,0.5385,0.4664
+NIH,501 ensemble,2,0.4421,0.3561
+NIH,501 ensemble,3,0.4657,0.4722
+NIH,501 ensemble,4,0.415,0.3428
